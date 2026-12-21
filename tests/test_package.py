@@ -15,7 +15,7 @@ AGENTS = ROOT / "agents"
 
 
 def test_package_loads_with_digests_and_cases():
-    assert list_packages(AGENTS) == ["claim-triage"]
+    assert list_packages(AGENTS) == ["claim-taksit", "claim-triage"]
     pkg = load_package(AGENTS, "claim-triage")
     assert pkg["agent"] == "claim-triage"
     assert pkg["package_digest"].startswith("sha256:")
