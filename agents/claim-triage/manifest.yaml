@@ -1,6 +1,7 @@
 agent: claim-triage
 version: 1.0.0
 owner: claims-team
+purpose: Kart ekstre borcunu ve yürürlükteki iade kuralını yanıtlar
 type: tanimsal
 risk_level: 0
 model: kurum-ici-llm@2026-09
