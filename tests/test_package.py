@@ -9,6 +9,7 @@ import pytest
 
 from agent_catalog.package import PackageError, list_packages, load_package
 from agent_catalog.evals import docket_manifest, export_evals
+from agent_catalog.flow import FlowError, list_flows, load_flow
 
 ROOT = Path(__file__).resolve().parents[1]
 AGENTS = ROOT / "agents"
@@ -43,6 +44,28 @@ def test_prompt_or_skill_change_changes_the_digest(tmp_path):
     skill.write_text(skill.read_text(encoding="utf-8") + "\n- ek kural\n", encoding="utf-8")
     after_skill = load_package(copy, "claim-triage")
     assert after_skill["package_digest"] != after_prompt["package_digest"]
+
+
+def test_flow_loads_digest_changes_and_cycles_are_rejected(tmp_path):
+    flow = load_flow(AGENTS, "claim-flow")
+    assert flow["name"] == "claim-flow" and flow["entry_agent"] == "claim-triage"
+    assert flow["start"] == "triage" and flow["max_steps"] == 4
+    assert [s["agent"] for s in flow["steps"]] == ["claim-triage", "claim-taksit"]
+    assert [f["name"] for f in list_flows(AGENTS)] == ["claim-flow"]
+
+    copy = tmp_path / "agents"
+    shutil.copytree(AGENTS, copy)
+    before = load_package(copy, "claim-triage")["package_digest"]
+    flow_path = copy / "claim-triage" / "flow.yaml"
+    flow_path.write_text(flow_path.read_text(encoding="utf-8").replace("max_steps: 4", "max_steps: 5"), encoding="utf-8")
+    assert load_package(copy, "claim-triage")["package_digest"] != before
+
+    cyclic = copy / "claim-taksit" / "flow.yaml"
+    cyclic.write_text("name: loop-flow\nsteps:\n  - id: a\n    agent: claim-triage\n    on_success: b\n  - id: b\n    agent: claim-triage\n    on_success: a\n", encoding="utf-8")
+    with pytest.raises(FlowError, match="cycle"):
+        load_flow(copy, "loop-flow")
+    with pytest.raises(FlowError, match="unknown flow"):
+        load_flow(AGENTS, "yok")
 
 
 def test_export_evals_and_docket_manifest(tmp_path):

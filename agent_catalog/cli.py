@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from .evals import docket_manifest, export_evals
+from .flow import FlowError, list_flows, load_flow
 from .migrate import MigrationError, convert_file, poll_inbox, render_dashboard, watch_inbox
 from .package import list_packages, load_package
 
@@ -91,6 +92,13 @@ def main() -> int:
     for name in names:
         pkg = load_package(args.agents_dir, name)
         print(f"{name}@{pkg['version']} {pkg['package_digest'][:19]}… evals={len(pkg['evals'])}")
+    try:
+        flows = list_flows(args.agents_dir)
+    except FlowError as exc:
+        print(f"flow check failed: {exc}")
+        return 1
+    for flow in flows:
+        print(f"flow {flow['name']} entry={flow['entry_agent']} steps={len(flow['steps'])} max_steps={flow['max_steps']}")
     return 0
 
 

@@ -117,6 +117,8 @@ def load_package(agents_dir: str | Path, agent: str) -> dict[str, Any]:
         )
 
     content_files = _tree(root, [manifest["system_prompt"]] + _collect(root, ("skills", "references")))
+    if (root / "flow.yaml").is_file():
+        content_files.extend(_tree(root, ["flow.yaml"]))
     # Manifest itself is part of the lock too (tools/risk/model are authority).
     content_files.append({"path": "manifest.yaml", "digest": _sha256_bytes(manifest_path.read_bytes())})
     content_files.sort(key=lambda x: x["path"])
