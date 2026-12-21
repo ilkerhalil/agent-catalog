@@ -51,7 +51,13 @@ def test_flow_loads_digest_changes_and_cycles_are_rejected(tmp_path):
     assert flow["name"] == "claim-flow" and flow["entry_agent"] == "claim-triage"
     assert flow["start"] == "triage" and flow["max_steps"] == 4
     assert [s["agent"] for s in flow["steps"]] == ["claim-triage", "claim-taksit"]
-    assert [f["name"] for f in list_flows(AGENTS)] == ["claim-flow"]
+    assert [f["name"] for f in list_flows(AGENTS)] == ["claim-flow", "claim-parallel-flow"]
+    parallel = load_flow(AGENTS, "claim-parallel-flow")
+    assert parallel["entry_agent"] == "claim-coordinator"
+    fanout = parallel["steps"][0]
+    assert fanout["id"] == "fanout" and fanout["on_success"] == "merge"
+    assert [(b["id"], b["agent"]) for b in fanout["parallel"]] == [
+        ("triage", "claim-triage"), ("taksit", "claim-taksit")]
 
     copy = tmp_path / "agents"
     shutil.copytree(AGENTS, copy)
@@ -66,6 +72,25 @@ def test_flow_loads_digest_changes_and_cycles_are_rejected(tmp_path):
         load_flow(copy, "loop-flow")
     with pytest.raises(FlowError, match="unknown flow"):
         load_flow(AGENTS, "yok")
+    # parallel validation: duplicate branch id, mixing agent/parallel, owner mismatch
+    bad = copy / "claim-taksit" / "flow.yaml"
+    bad.write_text(
+        "name: bad-par\nsteps:\n  - id: f\n    parallel:\n"
+        "      - id: x\n        agent: claim-triage\n"
+        "      - id: x\n        agent: claim-triage\n", encoding="utf-8")
+    with pytest.raises(FlowError, match="duplicate"):
+        load_flow(copy, "bad-par")
+    bad.write_text(
+        "name: bad-mix\nsteps:\n  - id: f\n    agent: claim-triage\n    parallel:\n"
+        "      - id: x\n        agent: claim-triage\n", encoding="utf-8")
+    with pytest.raises(FlowError, match="cannot mix"):
+        load_flow(copy, "bad-mix")
+    # unknown transition from a parallel stage
+    bad.write_text(
+        "name: bad-target\nsteps:\n  - id: f\n    parallel:\n"
+        "      - id: x\n        agent: claim-triage\n    on_success: nope\n", encoding="utf-8")
+    with pytest.raises(FlowError, match="unknown step"):
+        load_flow(copy, "bad-target")
 
 
 def test_export_evals_and_docket_manifest(tmp_path):

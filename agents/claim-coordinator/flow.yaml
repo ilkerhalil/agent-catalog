@@ -1,0 +1,18 @@
+name: claim-parallel-flow
+max_steps: 4
+steps:
+  - id: fanout
+    parallel:
+      - id: triage
+        agent: claim-triage
+        input: "{{input}}"
+      - id: taksit
+        agent: claim-taksit
+        input: "Ekstre borcunu müşteriye kısaca söyle: {{input}}"
+    on_success: merge
+    on_failure: end
+  - id: merge
+    agent: claim-triage
+    input: "Bilgileri müşteriye kısaca özetle: {{steps.triage}} | {{steps.taksit}}"
+    on_success: end
+    on_failure: end
