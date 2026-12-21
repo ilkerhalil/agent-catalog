@@ -63,6 +63,8 @@ def docket_manifest(
             "min_success_rate": min_success_rate,
             "must_pass": list(must_pass or ["regression-core"]),
         },
+        "content_digest": package["package_digest"],
+        "skill_digests": {s["name"]: s["digest"] for s in package.get("skills", [])},
         "human_gate": package.get("human_gate") or "yazma işlemleri ve risk >= 2 araçlar insan onayı ister",
         "sla": {"availability": 99.5, "fallback": "insan kuyruğu"},
         "allowed_callers": list(package["allowed_callers"]),

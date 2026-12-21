@@ -62,6 +62,8 @@ def test_export_evals_and_docket_manifest(tmp_path):
     assert manifest["skills"] == ["claim-read"]  # docket stores skill names, not @version
     assert manifest["allowed_callers"] == pkg["allowed_callers"]
     assert len(manifest["purpose"]) >= 10
+    assert manifest["content_digest"] == pkg["package_digest"]
+    assert manifest["skill_digests"] == {"claim-read": pkg["skills"][0]["digest"]}
 
 
 def test_missing_skill_or_unknown_package_fails(tmp_path):
