@@ -10,4 +10,4 @@ Sürümlü agent paketleri: `agents/{claim-triage,claim-taksit,claim-coordinator
 - Karşılaştırma: `agent_catalog.benchmark.compare_results` / `load_baseline`; kök `scripts/compare_agentteam.py` gerçek AgentTeam baseline export'u ile aynı vakaları kıyaslar.
 - Eval target: `agent_catalog.eval_target:run` runs a case through the live platform-api (used by `docket-evalkit run --target agent_catalog.eval_target:run`).
 - `CODEOWNERS` ile klasör sahipliği; yeni araçlar kapalı doğar.
-- Test: `.venv/bin/pytest agent-catalog/tests -q`.
+- Test: `.venv/bin/pytest agent-catalog/tests -q` (8 test).
