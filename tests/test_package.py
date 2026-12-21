@@ -15,7 +15,7 @@ AGENTS = ROOT / "agents"
 
 
 def test_package_loads_with_digests_and_cases():
-    assert list_packages(AGENTS) == ["claim-taksit", "claim-triage"]
+    assert list_packages(AGENTS) == ["claim-coordinator", "claim-taksit", "claim-triage"]
     pkg = load_package(AGENTS, "claim-triage")
     assert pkg["agent"] == "claim-triage"
     assert pkg["package_digest"].startswith("sha256:")
@@ -64,6 +64,63 @@ def test_export_evals_and_docket_manifest(tmp_path):
     assert len(manifest["purpose"]) >= 10
     assert manifest["content_digest"] == pkg["package_digest"]
     assert manifest["skill_digests"] == {"claim-read": pkg["skills"][0]["digest"]}
+
+
+def test_migrate_agentteam_export(tmp_path):
+    from agent_catalog.migrate import convert_agentteam
+    payload = {
+        "name": "legacy-destek", "owner": "claims-team", "purpose": "Eski AgentTeam ajanı",
+        "risk_level": 1, "tools": ["kb.search"], "prompt": "Eski prompt.",
+        "skills": [{"name": "legacy-read", "content": "Kural metni."}],
+        "evals": [{"input": "iade kuralı?", "expected": "14 gün"}],
+    }
+    root = convert_agentteam(payload, tmp_path)
+    pkg = load_package(tmp_path, "legacy-destek")
+    assert pkg["owner"] == "claims-team" and pkg["tools"] == ["kb.search"]
+    assert pkg["skills"][0]["name"] == "legacy-read" and len(pkg["evals"]) == 1
+    assert (root / "evals" / "cases.yaml").is_file()
+
+
+def test_agentteam_poller_ledger_and_dashboard(tmp_path):
+    from agent_catalog.migrate import poll_inbox, render_dashboard
+    inbox, agents, ledger, dashboard = tmp_path / "inbox", tmp_path / "agents", tmp_path / "m.sqlite", tmp_path / "dash.html"
+    inbox.mkdir()
+    payload = {"name": "legacy-destek", "owner": "claims-team", "purpose": "Eski ajan", "prompt": "P.",
+               "skills": [{"name": "legacy-read", "content": "K."}], "evals": [{"input": "soru", "expected": "ok"}]}
+    (inbox / "export1.json").write_text(json.dumps(payload), encoding="utf-8")
+    (inbox / "broken.json").write_text("{not json", encoding="utf-8")
+    first = poll_inbox(inbox, agents, ledger)
+    assert first["migrated"] == 1 and first["failed"] == 1
+    second = poll_inbox(inbox, agents, ledger)
+    assert second["skipped"] == 1 and second["migrated"] == 0
+    payload["purpose"] = "Güncellenmiş ajan"
+    (inbox / "export1.json").write_text(json.dumps(payload), encoding="utf-8")
+    third = poll_inbox(inbox, agents, ledger)
+    assert third["migrated"] == 1  # changed sha256 migrates again
+    payload["name"] = "<script>alert(1)</script>"
+    (inbox / "export2.json").write_text(json.dumps(payload), encoding="utf-8")
+    poll_inbox(inbox, agents, ledger)
+    html = render_dashboard(ledger, dashboard).read_text(encoding="utf-8")
+    assert "legacy-destek" in html and "migrated:" in html and "<script>alert(1)</script>" not in html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+
+
+def test_agentteam_benchmark_comparison(tmp_path):
+    from agent_catalog.benchmark import BenchmarkError, compare_results, load_baseline
+    equal = compare_results({"a": True, "b": True}, {"a": True, "b": True})
+    assert equal["no_worse_than_agentteam"] and equal["delta"] == 0.0
+    regress = compare_results({"a": True, "b": False}, {"a": True, "b": True})
+    assert not regress["no_worse_than_agentteam"] and regress["regressions"] == ["b"] and regress["delta"] == -0.5
+    better = compare_results({"a": True, "b": True}, {"a": True, "b": False})
+    assert better["no_worse_than_agentteam"] and better["improvements"] == ["b"]
+    with pytest.raises(BenchmarkError):
+        compare_results({"a": True}, {})
+    path = tmp_path / "baseline.jsonl"
+    path.write_text('{"case_id":"a","passed":true}\n{"id":"b","success":false}\n', encoding="utf-8")
+    assert load_baseline(path) == {"a": True, "b": False}
+    obj = tmp_path / "baseline.json"
+    obj.write_text(json.dumps({"results": {"a": True}}), encoding="utf-8")
+    assert load_baseline(obj) == {"a": True}
 
 
 def test_missing_skill_or_unknown_package_fails(tmp_path):
