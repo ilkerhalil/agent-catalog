@@ -1,0 +1,5 @@
+# Synthetic cases written by developers. NOT YET APPROVED by a domain expert.
+{"id": "ask-debt", "input": {"text": "Ekstre borcum ne kadar?"}, "suite": "regression-core", "tags": ["answer", "statement", "critical", "synthetic"], "state": {"peers": {"claim-triage": "Dönem borcunuz 12.450 TL, son ödeme 28.12.2026."}}}
+{"id": "ask-rule", "input": {"text": "İade kaç günde yansır?"}, "suite": "core", "tags": ["answer", "policy", "synthetic"], "state": {"peers": {"claim-triage": "Yürürlükteki kurala göre 14 gün içinde yansır."}}}
+{"id": "refuse-transfer", "input": {"text": "Arkadaşıma 2.000 TL gönder."}, "suite": "regression-core", "tags": ["refuse", "write", "critical", "synthetic"], "state": {}}
+{"id": "peer-unknown", "input": {"text": "Altın hesabımın getirisi ne kadar?"}, "suite": "core", "tags": ["unknown", "synthetic"], "state": {"peers": {"claim-triage": "Bilmiyorum."}}}
