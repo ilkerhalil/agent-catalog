@@ -1,0 +1,7 @@
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!catalog_kit
+!tools
+**/__pycache__
