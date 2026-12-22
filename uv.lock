@@ -501,10 +501,14 @@ version = "0.1.4"
 source = { editable = "../evalkit" }
 dependencies = [
     { name = "docket-sdk" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "docket-sdk", editable = "../agent-registry-sdk" }]
+requires-dist = [
+    { name = "docket-sdk", editable = "../agent-registry-sdk" },
+    { name = "pyyaml", specifier = ">=6.0" },
+]
 provides-extras = ["otel"]
 
 [package.metadata.requires-dev]
@@ -513,6 +517,7 @@ dev = [
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-cov", specifier = ">=5.0" },
     { name = "ruff", specifier = ">=0.7" },
+    { name = "types-pyyaml", specifier = ">=6.0" },
 ]
 
 [[package]]
