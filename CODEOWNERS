@@ -1,8 +1,9 @@
-# Code owners for agent-catalog content.
-
-* @platform-team
-
-agents/claim-triage/ @claims-team
-skills/ @platform-team
-tools/ @platform-team
-evals/ @platform-team @claims-team
+# The last matching line wins. Turn on "Require review from Code Owners" on main.
+*                               @platform-team
+/agents/claim-*/                @claims-team
+/evals/claim-*/                 @claims-team
+/agents/statement-summary/      @platform-team
+# Tool definitions decide what an agent may do: security approves.
+/tools/                         @security-team
+/.github/                       @security-team
+/CODEOWNERS                     @security-team

@@ -1,0 +1,40 @@
+# Sign the evidence, register, validate and promote. The `release` environment (restricted to
+# the main branch) is the only place that holds the signing and registry keys.
+name: agent-release
+on:
+  push:
+    branches: [main]
+    paths: ["agents/**", "tools/**", "evals/**", "catalog_kit/**"]
+permissions:
+  contents: read
+concurrency: agent-release
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: release
+    env:
+      PLATFORM_API_URL: ${{ vars.PLATFORM_API_URL }}
+      PLATFORM_API_TOKEN: ${{ secrets.PLATFORM_API_TOKEN }}
+      MOCK_URL: ${{ vars.MOCK_URL }}
+      PACKAGE_STORE: ${{ vars.PACKAGE_STORE }}
+      PACKAGE_STORE_TOKEN: ${{ secrets.PACKAGE_STORE_TOKEN }}
+      REGISTRY_URL: ${{ vars.REGISTRY_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: agent-catalog, fetch-depth: 0}
+      - uses: ./agent-catalog/.github/actions/setup
+        with: {token: "${{ secrets.SIBLINGS_TOKEN || github.token }}"}
+      - name: Eval, sign and release
+        working-directory: agent-catalog
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVAL_SIGNING_KEY: ${{ secrets.EVAL_SIGNING_KEY }}
+          REGISTRY_API_KEY: ${{ secrets.REGISTRY_API_KEY }}
+        run: |
+          uv run catalog validate
+          for agent in $(uv run catalog changed --base "$BEFORE" | jq -r '.[]'); do
+            uv run catalog eval "$agent" --out "dist/$agent.result.json" \
+              --sign-key-env EVAL_SIGNING_KEY
+            uv run catalog release "$agent" --result "dist/$agent.result.json" \
+              --store "$PACKAGE_STORE" --git-commit "$GITHUB_SHA"
+          done

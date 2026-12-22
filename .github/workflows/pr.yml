@@ -1,0 +1,45 @@
+# Validate, build, eval and compare every agent the PR touches. No signing key here.
+name: agent-pr
+on:
+  pull_request:
+    paths: ["agents/**", "tools/**", "evals/**", "catalog_kit/**"]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    env:
+      PLATFORM_API_URL: ${{ vars.PLATFORM_API_URL }}
+      PLATFORM_API_TOKEN: ${{ secrets.PLATFORM_API_TOKEN }}
+      MOCK_URL: ${{ vars.MOCK_URL }}
+      PACKAGE_STORE: ${{ vars.PACKAGE_STORE }}
+      PACKAGE_STORE_TOKEN: ${{ secrets.PACKAGE_STORE_READ_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: agent-catalog, fetch-depth: 0}
+      - uses: ./agent-catalog/.github/actions/setup
+        with: {token: "${{ secrets.SIBLINGS_TOKEN || github.token }}"}
+      - name: Validate, build, eval, gate
+        working-directory: agent-catalog
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          uv run catalog validate
+          status=0
+          : > comment.md
+          for agent in $(uv run catalog changed --base "$BASE" | jq -r '.[]'); do
+            uv run catalog build "$agent" --base "$BASE" --store "$PACKAGE_STORE"
+            uv run catalog eval "$agent" --out "dist/$agent.result.json"
+            uv run catalog gate "$agent" --result "dist/$agent.result.json" \
+              --store "$PACKAGE_STORE" --comment comment.md || status=1
+          done
+          exit $status
+      - name: Comment on the PR
+        if: always()
+        working-directory: agent-catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -s comment.md ]; then gh pr comment "$PR" --body-file comment.md; fi

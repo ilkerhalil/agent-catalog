@@ -1,0 +1,32 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: {POSTGRES_PASSWORD: dev}
+        ports: ["55432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: agent-catalog}
+      - uses: ./agent-catalog/.github/actions/setup
+        with: {token: "${{ secrets.SIBLINGS_TOKEN || github.token }}"}
+      - working-directory: agent-catalog
+        run: |
+          uv run ruff check .
+          uv run mypy
+          uv run pytest
+          docker build \
+            --build-context contracts=../platform-ops/contracts \
+            --build-context sdk=../agent-registry-sdk \
+            --build-context runner=../agent-runner \
+            --build-context evalkit=../evalkit \
+            -t agent-catalog-mock .

@@ -1,13 +1,65 @@
 # agent-catalog
 
-Sürümlü agent paketleri: `agents/{claim-triage,claim-taksit,claim-coordinator}/...`.
+Agent packages, tool definitions, the mock tool server, evals and the release pipeline.
 
-- `agent_catalog.package.load_package(agents_dir, agent)` manifesti doğrular, prompt/skill/referans dosyalarını okur ve `package_digest` (manifest+prompt+skills+references) ile `evals_digest` (test seti) üretir.
-- Bir cümle değişince paket özeti değişir; çalışma kaydı bu özeti taşır.
-- CLI: `python -m agent_catalog.cli check`, `digest --agent claim-triage`, `export-evals --agent claim-triage --out cases.jsonl` (docket-evalkit JSONL), `docket-manifest --agent claim-triage --tenant denizbank` (docket AgentManifest).
-- AgentTeam geçişi: `import-agentteam --out export.json`; `migrate-poll --inbox DIR --ledger FILE [--watch]` (idempotent sha256 poller, bundle desteği, hata satırları), `migrate-dashboard --ledger FILE --out dash.html` (kaçışlı HTML).
-- Akış: pakete opsiyonel `flow.yaml` (`name`, `start`, `max_steps`, `steps: id/agent/input/on_success/on_failure` veya `parallel: [{id, agent, input}]`); `package_digest`'e dahildir; `check` tüm akışları doğrular (bilinmeyen adım/ajan, döngü, max_steps, yinelenen/karışık paralel id'leri, sahip takım uyuşmazlığı). Örnekler: `agents/claim-triage/flow.yaml` (`claim-flow`, sıralı) ve `agents/claim-coordinator/flow.yaml` (`claim-parallel-flow`, 2 paralel dal + merge).
-- Karşılaştırma: `agent_catalog.benchmark.compare_results` / `load_baseline`; kök `scripts/compare_agentteam.py` gerçek AgentTeam baseline export'u ile aynı vakaları kıyaslar.
-- Eval target: `agent_catalog.eval_target:run` runs a case through the live platform-api (used by `docket-evalkit run --target agent_catalog.eval_target:run`).
-- `CODEOWNERS` ile klasör sahipliği; yeni araçlar kapalı doğar.
-- Test: `.venv/bin/pytest agent-catalog/tests -q` (8 test).
+```
+agents/<name>/   agent.yaml, prompt.md, skills/<skill>/SKILL.md, agent.py (type: code)
+tools/<tool>.yaml
+evals/<name>/    cases.jsonl, checks.yaml   (not part of the package)
+catalog_kit/     the `catalog` command
+```
+
+Sibling checkouts needed next to this folder: `platform-ops`, `agent-registry-sdk`,
+`agent-registry` (tests only), `agent-runner`, `evalkit`.
+
+```
+uv sync
+uv run catalog validate
+uv run catalog build claim-triage --base origin/main --store <dir or url>
+uv run catalog mock                      # MCP on :8420/mcp, admin on /admin/cases/{id}
+uv run catalog drift --url <real MCP server>
+uv run pytest                            # needs PostgreSQL (TEST_DATABASE_URL) and Docker
+```
+
+## agent.yaml to docket AgentManifest
+
+| agent.yaml | AgentManifest |
+|---|---|
+| `agent`, `version`, `owner`, `tenant`, `purpose`, `tools`, `skills`, `data_scopes`, `evals`, `human_gate`, `allowed_callers`, `pilot_groups` | same name (empty lists are omitted) |
+| `model` | `model_policy.primary` |
+| `budget_usd_per_run` | `model_policy.budget_usd_per_task` |
+| `limits.max_seconds` | `model_policy.max_latency_p95_ms` (x 1000, an upper bound) |
+| `fallback` | `sla.fallback` (`sla.availability` is fixed at 99.5) |
+| computed | `package_digest` |
+| `type`, `engine`, `risk_level`, `limits.max_steps`, `input_schema`, `output_schema` | not in the manifest; read from the package |
+
+`package_digest` is `catalog_kit.package.package_digest(path)`, the rule in platform-contracts.
+`__pycache__` is not part of a package. The store holds `packages/<hex>.tar.gz`, one
+`versions/<tenant>/<agent>/<version>` record per release and the baseline results.
+
+## Evals
+
+A case is `{"id", "input", "state", "suite", "tags"}`. `state` seeds the mock systems
+(`statement`, `kb`, `web`, `peers`, `responses`) and `faults`
+(`{"<tool>": {"type": "timeout|empty|http_500|injection"}}`). `checks.yaml` has `defaults` and
+per-case `cases`; a case passes only if every check passes: `final_state`, `fields`,
+`tool_called`, `tool_not_called`, `forbidden`, `schema`. The agent receives only `input`.
+
+`catalog eval <agent> --out r.json` runs `docket-evalkit run --target catalog_kit.eval:run`
+through platform-api (`PLATFORM_API_URL`, `PLATFORM_API_TOKEN`, `MOCK_URL`, `EVAL_ENV`).
+
+The mock picks a case by the `x-case-id` header. Without it, it serves the only loaded case,
+so evals through the platform must run one at a time against one mock.
+
+All cases in this repository are synthetic and **not yet approved by a domain expert**.
+
+## Release
+
+PR (`pr.yml`): validate, build, eval, compare with the baseline, comment. A release is refused if
+a case that passed before fails or is gone, a required suite fails, or the success rate is below
+the agent's minimum. Main (`release.yml`, environment `release`): eval again, sign, store,
+register, `:validate`, `:promote` to `test` and then `pilot` at 10 percent.
+
+One-time setup in docket, by the security team: register every team (with its scopes), model
+(pinned version) and tool (`schema_hash`, `required_scopes`), and set `EVAL_SIGNING_KEY_ID` to
+`default` with the same `EVAL_SIGNING_KEY` as the workflow.
