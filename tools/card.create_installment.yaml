@@ -1,0 +1,16 @@
+name: card.create_installment
+description: Onaylı bir harcamayı taksitlendirir
+kind: write
+data_class: personal
+required_scopes: [cards:write]
+untrusted_output: false
+reversible: false
+response_fields: [installment_id, amount, installments, monthly_amount, status]
+summary_template: "{amount} TL, {installments} taksit"
+input_schema:
+  type: object
+  additionalProperties: false
+  required: [amount, installments]
+  properties:
+    amount: {type: number, exclusiveMinimum: 0}
+    installments: {type: integer, minimum: 2, maximum: 12}

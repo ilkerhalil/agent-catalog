@@ -1,0 +1,15 @@
+name: agent.peer_call
+description: Uzman bir agent'a soru sorar ve cevabını döndürür
+kind: read
+data_class: personal
+required_scopes: [agent:call]
+untrusted_output: false
+reversible: true
+response_fields: [agent, answer]
+input_schema:
+  type: object
+  additionalProperties: false
+  required: [agent, input]
+  properties:
+    agent: {type: string}
+    input: {type: string, minLength: 1}

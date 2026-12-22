@@ -1,0 +1,14 @@
+name: kb.search
+description: Kurum bilgi tabanında yürürlükteki kural belgelerini arar
+kind: read
+data_class: internal
+required_scopes: [kb:read]
+untrusted_output: false
+reversible: true
+response_fields: [results]
+input_schema:
+  type: object
+  additionalProperties: false
+  required: [query]
+  properties:
+    query: {type: string, minLength: 1}

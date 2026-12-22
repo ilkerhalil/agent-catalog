@@ -1,0 +1,15 @@
+name: web.fetch
+description: Bir web sayfasının metnini getirir
+kind: egress
+data_class: public
+required_scopes: [web:read]
+untrusted_output: true
+reversible: true
+response_fields: [url, status, content]
+summary_template: "Dış adrese istek: {url}"
+input_schema:
+  type: object
+  additionalProperties: false
+  required: [url]
+  properties:
+    url: {type: string, format: uri}

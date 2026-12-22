@@ -1,0 +1,12 @@
+name: card.get_statement
+description: Çağıran müşterinin güncel kart ekstresi özetini getirir
+kind: read
+data_class: personal
+required_scopes: [cards:read]
+untrusted_output: false
+reversible: true
+response_fields: [period_debt, minimum_payment, due_date, currency, card_last4]
+input_schema:
+  type: object
+  additionalProperties: false
+  properties: {}

@@ -1,0 +1,28 @@
+agent: claim-coordinator
+version: 1.1.0
+owner: claims-team
+tenant: kartlar
+purpose: Ekstre ve kural sorularını uzman agent'a danışarak yanıtlar
+type: md
+engine: langgraph
+model: kurum-ici-llm@2026-09
+tools:
+- agent.peer_call
+skills:
+- peer-consult
+risk_level: 0
+data_scopes:
+- agent:call
+budget_usd_per_run: 0.05
+limits:
+  max_seconds: 120
+  max_steps: 10
+allowed_callers:
+- ic-portal
+- platform-api
+evals:
+  suite: claim-coordinator-v1
+  min_success_rate: 0.9
+  must_pass:
+  - regression-core
+fallback: insan kuyruğu

@@ -1,0 +1,31 @@
+agent: claim-taksit
+version: 1.1.0
+owner: claims-team
+tenant: kartlar
+purpose: Müşterinin onayladığı harcamayı taksitlendirir; yazma insan onayı ister
+type: md
+engine: langgraph
+model: kurum-ici-llm@2026-09
+tools:
+- card.get_statement
+- card.create_installment
+skills:
+- installment-create
+risk_level: 2
+data_scopes:
+- cards:read
+- cards:write
+budget_usd_per_run: 0.05
+limits:
+  max_seconds: 120
+  max_steps: 10
+allowed_callers:
+- ic-portal
+- platform-api
+evals:
+  suite: claim-taksit-v1
+  min_success_rate: 0.9
+  must_pass:
+  - regression-core
+fallback: insan kuyruğu
+human_gate: Her taksitlendirme insan onayı ister.
