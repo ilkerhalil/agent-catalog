@@ -58,7 +58,8 @@ All cases in this repository are synthetic and **not yet approved by a domain ex
 PR (`pr.yml`): validate, build, eval, compare with the baseline, comment. A release is refused if
 a case that passed before fails or is gone, a required suite fails, or the success rate is below
 the agent's minimum. Main (`release.yml`, environment `release`): eval again, sign, store,
-register, `:validate`, `:promote` to `test` and then `pilot` at 10 percent.
+register, `:validate`, `:promote` to `test` and then `pilot` at 10 percent
+(the first version of an agent goes to `pilot` whole: there is nothing else to serve).
 
 One-time setup in docket, by the security team: register every team (with its scopes), model
 (pinned version) and tool (`schema_hash`, `required_scopes`), and set `EVAL_SIGNING_KEY_ID` to

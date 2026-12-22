@@ -206,7 +206,18 @@ def release(
     if state == "draft":
         _call(registry, "POST", f"{version}:validate", json=evidence).raise_for_status()
         log.append("validated")
+    active = {
+        row["env"]: row["semver"]
+        for row in _call(registry, "GET", f"{agent}/deployments")
+        .raise_for_status()
+        .json()["active"]
+    }
     for env, weight in deployments:
+        if active.get(env) == spec["version"]:
+            log.append(f"promote {env}: already active")
+            continue
+        if env not in active:
+            weight = 0  # a canary needs a version that serves the rest of the traffic
         body = {"env": env, "canary_weight": weight}
         response = _call(registry, "POST", f"{version}:promote", json=body)
         if response.is_error:
