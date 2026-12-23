@@ -1,9 +1,9 @@
 # Sign the evidence, register, validate and promote. The `release` environment (restricted to
-# the main branch) is the only place that holds the signing and registry keys.
+# the default branch) is the only place that holds the signing and registry keys.
 name: agent-release
 on:
   push:
-    branches: [main]
+    branches: [main, master]
     paths: ["agents/**", "skills/**", "judges/**", "tools/**", "evals/**", "catalog_kit/**"]
 permissions:
   contents: read
