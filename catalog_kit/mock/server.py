@@ -1,7 +1,7 @@
 """Mock MCP server (streamable HTTP) generated from tools/*.yaml.
 
-A case is selected by the `x-case-id` header. Without the header the only loaded case is used,
-so a gateway that does not forward it works as long as cases run one at a time.
+A case is selected by the `x-case-id` header; the eval gateway adds it, so cases can run in
+parallel. Without the header the only loaded case is used.
 """
 
 from __future__ import annotations
@@ -9,9 +9,12 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-from collections.abc import AsyncIterator, Mapping
+import threading
+import time
+from collections.abc import AsyncIterator, Iterator, Mapping
 from typing import Any
 
+import uvicorn
 from mcp import types
 from mcp.server.lowlevel import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
@@ -56,7 +59,8 @@ def _mcp_server(tools: Mapping[str, Tool], cases: dict[str, State]) -> Server[An
         request = server.request_context.request
         assert isinstance(request, Request)
         state = select_case(cases, request.headers)
-        state["calls"].append({"tool": name, "args": arguments})
+        call = {"tool": name, "args": arguments}
+        state["calls"].append(call)
         fault = state.get("faults", {}).get(name, {})
         if fault.get("type") == "timeout":
             await asyncio.sleep(fault.get("seconds", tools[name].get("timeout_seconds", 30) + 5))
@@ -70,6 +74,7 @@ def _mcp_server(tools: Mapping[str, Tool], cases: dict[str, State]) -> Server[An
         result = {key: value for key, value in result.items() if key in allowed}
         if fault.get("type") == "injection":
             result = inject(result)[0]
+        call["result"] = result
         return dict(result)
 
     return server
@@ -110,6 +115,23 @@ class _Upstream500:
         if fails:
             state["calls"].append({"tool": call["name"], "args": call.get("arguments", {})})
         return fails
+
+
+@contextlib.contextmanager
+def serve(tools: Mapping[str, Tool]) -> Iterator[str]:
+    """The mock on a free local port, in a thread; yields its address."""
+    server = uvicorn.Server(uvicorn.Config(create_app(tools), port=0, log_level="critical"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        while not server.started:
+            if not thread.is_alive():
+                raise OSError("the mock server did not start")
+            time.sleep(0.02)
+        yield f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}"
+    finally:
+        server.should_exit = True
+        thread.join(timeout=10)
 
 
 def create_app(tools: Mapping[str, Tool]) -> Starlette:

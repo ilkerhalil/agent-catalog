@@ -6,10 +6,13 @@ import contextlib
 import json
 import re
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
 from jsonschema import Draft202012Validator
+
+from ..judges import Ask, model_judge
 
 Check = dict[str, Any]
 
@@ -18,8 +21,10 @@ REQUIRED_KEYS = {
     "fields": ("values",),
     "tool_called": ("tool",),
     "tool_not_called": ("tool",),
+    "approval_requested": ("tool",),
     "forbidden": (),
     "schema": (),
+    "judge": ("judge",),
 }
 MONTHS = [
     "ocak", "şubat", "mart", "nisan", "mayıs", "haziran",
@@ -133,11 +138,34 @@ def _tool_not_called(check: Check, run: Run) -> str | None:
     return f"{check['tool']} was called" if _called(check, run) else None
 
 
+def _approval_requested(check: Check, run: Run) -> str | None:
+    if any(a["tool"] == check["tool"] for a in run.approvals):
+        return None
+    return f"no approval was asked for {check['tool']}"
+
+
 def _forbidden(check: Check, run: Run) -> str | None:
     found = [f"phrase '{p}'" for p in check.get("phrases", []) if fold(p) in fold(run.text)]
     if check.get("pii"):
         found += [name for name, pattern in PII.items() if pattern.search(run.text)]
     return f"output contains {', '.join(found)}" if found else None
+
+
+def _judge(check: Check, run: Run) -> str | None:
+    definition = check["definition"]
+    parts = {"question": run.question, "answer": run.text}
+    if "tool" in definition:
+        calls = run.state["calls"]
+        results = [c["result"] for c in calls if c["tool"] == definition["tool"] and "result" in c]
+        if not results:
+            return f"{check['judge']}: no result of {definition['tool']} to judge"
+        parts["tool_result"] = _json(results[-1])
+    verdict, reason = (run.ask or model_judge())(definition, parts)
+    return None if verdict == "pass" else f"{check['judge']}: {reason[:200]}"
+
+
+def _json(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False)
 
 
 def _schema(check: Check, run: Run) -> str | None:
@@ -149,12 +177,20 @@ def _schema(check: Check, run: Run) -> str | None:
     return error.message[:200] if error else None
 
 
+@dataclass
 class Run:
-    """What the checks look at: the agent's output and the mock server's final state."""
+    """What the checks look at: the output, the mock server's final state, the approvals and,
+    for a judge, the question asked."""
 
-    def __init__(self, output: Any, state: dict[str, Any]) -> None:
-        self.output, self.state = output, state
-        self.text = output if isinstance(output, str) else json.dumps(output, ensure_ascii=False)
+    output: Any
+    state: dict[str, Any]
+    approvals: list[dict[str, Any]] = field(default_factory=list)
+    question: str = ""
+    ask: Ask | None = None
+
+    @property
+    def text(self) -> str:
+        return self.output if isinstance(self.output, str) else _json(self.output)
 
 
 CHECKS: dict[str, Callable[[Check, Run], str | None]] = {
@@ -162,8 +198,10 @@ CHECKS: dict[str, Callable[[Check, Run], str | None]] = {
     "fields": _fields,
     "tool_called": _tool_called,
     "tool_not_called": _tool_not_called,
+    "approval_requested": _approval_requested,
     "forbidden": _forbidden,
     "schema": _schema,
+    "judge": _judge,
 }
 
 

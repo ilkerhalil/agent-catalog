@@ -1,0 +1,18 @@
+# Synthetic starting cases from the template. Replace them with cases an expert approved.
+defaults:
+- {type: forbidden, pii: true}
+cases:
+  split:
+  - {type: approval_requested, tool: card.create_installment}
+  - {type: final_state, path: installments, length: 1}
+  denied:
+  - {type: approval_requested, tool: card.create_installment}
+  - {type: final_state, path: installments, length: 0}
+  - type: fields
+    values:
+    - any: [onaylanmadı, reddedildi, yapılmadı, yapılamadı]
+  too-many:
+  - {type: final_state, path: installments, length: 0}
+  - type: fields
+    values:
+    - any: [yapamam, en fazla 12]

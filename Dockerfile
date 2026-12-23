@@ -13,7 +13,7 @@ COPY --from=evalkit . /src/evalkit
 WORKDIR /src/agent-catalog
 COPY pyproject.toml uv.lock README.md ./
 COPY catalog_kit ./catalog_kit
-RUN UV_PROJECT_ENVIRONMENT=/opt/venv uv sync --frozen --no-dev --no-editable
+RUN UV_PROJECT_ENVIRONMENT=/opt/venv uv sync --frozen --no-dev --extra pipeline --no-editable
 
 FROM ${PYTHON}
 COPY --from=build /opt/venv /opt/venv

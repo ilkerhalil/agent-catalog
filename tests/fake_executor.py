@@ -37,7 +37,7 @@ class RuleModel:
 
 
 class FakeExecutor:
-    def run(self, case_id: str, payload: dict) -> Outcome:
+    def run(self, case_id: str, payload: dict, decision: str = "approve") -> Outcome:
         assert set(payload) == {"text"}  # expectations never reach the agent
         folder = Path(os.environ["FAKE_CATALOG"]) / "agents" / os.environ["EVAL_AGENT"]
 

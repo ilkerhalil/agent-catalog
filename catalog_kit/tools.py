@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
-from docket_runner.mcp import McpTool
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 from platform_contracts import ContractError, validate
 
 from .scan import scan_secrets
+
+if TYPE_CHECKING:  # the `pipeline` extra
+    from docket_runner.mcp import McpTool
 
 Tool = dict[str, Any]
 
@@ -54,6 +56,8 @@ def load_tools(tools_dir: str | Path) -> dict[str, Tool]:
 
 def schema_hash(name: str, description: str, input_schema: dict[str, Any]) -> str:
     """docket's rule, so the value can be compared with the registry's tool catalog."""
+    from docket_runner.mcp import McpTool
+
     return McpTool(name, description, input_schema).schema_hash
 
 

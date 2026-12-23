@@ -81,7 +81,7 @@ def test_every_case_gets_its_checks_and_expectations_stay_out_of_the_input() -> 
     package = load_package(ROOT / "agents/claim-triage", load_tools(ROOT / "tools"))
     rows = build_dataset(package, ROOT / "evals")
     assert len(rows) >= 20
-    assert {row["tags"][0] for row in rows} == {"answer", "refuse", "unknown"}
+    assert {row["tags"][0] for row in rows} == {"answer", "refuse", "unknown", "skill"}
     assert all(row["expected"]["checks"] and set(row["input"]) == {"text"} for row in rows)
 
 

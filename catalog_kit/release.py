@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from dataclasses import dataclass
@@ -16,14 +17,16 @@ from docket_evalkit.regression import compare
 from docket_evalkit.result import load_cases
 
 from .build import publish
+from .eval.box import MAX_ATTEMPTS
 from .eval.dataset import build_dataset
 from .manifest import docket_manifest
+from .mock.server import serve
 from .package import Package
 from .store import Store
-from .tools import CatalogError
+from .tools import CatalogError, load_tools
 
 # Bump only when a check changes meaning: evalkit refuses to compare across harness versions.
-HARNESS_VERSION = "catalog-kit-1"
+HARNESS_VERSION = "catalog-kit-2"
 MAX_DROP = 0.02
 
 
@@ -32,7 +35,12 @@ def cases_path(result: Path) -> Path:
 
 
 def run_eval(
-    package: Package, evals_dir: Path, result: Path, *, sign_key_env: str | None = None
+    package: Package,
+    evals_dir: Path,
+    result: Path,
+    *,
+    sign_key_env: str | None = None,
+    workers: int = 4,
 ) -> None:
     """Run `docket-evalkit run` for one package. Writes <result> and <result>.cases.jsonl."""
     result.parent.mkdir(parents=True, exist_ok=True)
@@ -47,7 +55,7 @@ def run_eval(
         "EVAL_TENANT": spec["tenant"],
         "EVAL_AGENT": package.name,
         "EVAL_PACKAGE_DIGEST": package.digest,
-        "EVAL_RUN_TIMEOUT": str(timeout),
+        "EVAL_PACKAGE_PATH": str(package.path.resolve()),
     }
     argv = [
         "run",
@@ -57,14 +65,23 @@ def run_eval(
         "--target=catalog_kit.eval:run",
         f"--harness-version={HARNESS_VERSION}",
         f"--threshold={spec['evals']['min_success_rate']}",
-        f"--timeout={timeout + 60}",
+        f"--timeout={MAX_ATTEMPTS * (timeout + 30)}",
+        f"--workers={workers}",
         f"--package-digest={package.digest}",
         f"--out={result}",
     ]
     if sign_key_env:
         argv.append(f"--sign-key-env={sign_key_env}")
-    if evalkit.main(argv) != 0:
-        raise CatalogError([f"{package.name}: docket-evalkit run failed"])
+    given = os.environ.get("MOCK_URL")
+    tools = load_tools(package.path.parents[1] / "tools")
+    with contextlib.nullcontext(given) if given else serve(tools) as mock_url:
+        os.environ["MOCK_URL"] = mock_url
+        try:
+            if evalkit.main(argv) != 0:
+                raise CatalogError([f"{package.name}: docket-evalkit run failed"])
+        finally:
+            if not given:
+                del os.environ["MOCK_URL"]
 
 
 @dataclass
@@ -206,7 +223,18 @@ def release(
     if state == "draft":
         _call(registry, "POST", f"{version}:validate", json=evidence).raise_for_status()
         log.append("validated")
+    active = {
+        row["env"]: row["semver"]
+        for row in _call(registry, "GET", f"{agent}/deployments")
+        .raise_for_status()
+        .json()["active"]
+    }
     for env, weight in deployments:
+        if active.get(env) == spec["version"]:
+            log.append(f"promote {env}: already active")
+            continue
+        if env not in active:
+            weight = 0  # a canary needs a version that serves the rest of the traffic
         body = {"env": env, "canary_weight": weight}
         response = _call(registry, "POST", f"{version}:promote", json=body)
         if response.is_error:

@@ -149,7 +149,9 @@ def test_a_good_version_is_registered_validated_and_promoted(pipeline, registry,
     assert version["semver"] == "1.1.0" and version["state"] != "draft"
     assert Store(str(pipeline.store)).get(f"baselines/kartlar/{AGENT}/result.json")
     out = capsys.readouterr().out
-    assert "promote test (0%)" in out and "promote pilot (10%)" in out
+    assert "promote test (0%)" in out and "promote pilot (0%)" in out
+    resolve = registry.get(f"/v1/agents/kartlar/{AGENT}/resolve", params={"env": "pilot"})
+    assert resolve.status_code == 200, resolve.text
     assert pipeline.release(_url(registry)) == 0  # running the job again changes nothing
     assert len(_versions(registry)) == 1
 

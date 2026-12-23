@@ -1,0 +1,30 @@
+agent: __NAME__
+version: 0.1.0
+owner: __OWNER__
+tenant: __TENANT__
+purpose: Onaylanan harcamayı taksitlendirir; yazma insan onayı ister
+type: md
+engine: langgraph
+model: kurum-ici-llm@2026-09
+tools:
+- card.get_statement
+- card.create_installment
+skills:
+- __SKILL__
+risk_level: 2
+data_scopes:
+- cards:read
+- cards:write
+budget_usd_per_run: 0.05
+limits:
+  max_seconds: 120
+  max_steps: 10
+allowed_callers:
+- platform-api
+evals:
+  suite: __NAME__-v1
+  min_success_rate: 0.9
+  must_pass:
+  - regression-core
+fallback: insan kuyruğu
+human_gate: Her taksitlendirme insan onayı ister.

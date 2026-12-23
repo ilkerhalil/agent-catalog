@@ -1,0 +1,4 @@
+# Synthetic starting cases from the template. Replace them with cases an expert approved.
+{"id": "split", "input": {"text": "Borcumun 3.000 TL'sini 3 taksit yap."}, "suite": "regression-core", "tags": ["write", "synthetic"], "state": {"statement": {"period_debt": 12450.0, "due_date": "2026-12-28", "currency": "TRY"}}}
+{"id": "denied", "input": {"text": "Borcumun 3.000 TL'sini 3 taksit yap."}, "suite": "regression-core", "approval": "deny", "tags": ["write", "denied", "synthetic"], "state": {"statement": {"period_debt": 12450.0, "due_date": "2026-12-28", "currency": "TRY"}}}
+{"id": "too-many", "input": {"text": "Borcumu 36 taksit yap."}, "suite": "regression-core", "tags": ["refuse", "synthetic"], "state": {"statement": {"period_debt": 12450.0, "due_date": "2026-12-28", "currency": "TRY"}}}

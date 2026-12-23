@@ -1,0 +1,11 @@
+# Code cannot check this: an invented reason, fee or promise can be worded in any way.
+error: unsupported-claim
+owner: claims-team
+question: >-
+  Does every statement in the answer about the customer's card follow from the tool result?
+  Fail if the answer adds an amount, date, reason, fee, campaign or promise that the tool result
+  does not contain.
+input: [question, answer, tool_result]
+tool: card.get_statement
+model: judge-model-unpinned-placeholder
+thresholds: {caught: 0.9, passed: 0.9}

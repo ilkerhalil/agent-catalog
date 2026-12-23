@@ -18,6 +18,11 @@ def test_a_converted_export_validates_and_its_cases_have_ids(catalog: Path, tmp_
     export.write_text(json.dumps(EXPORT))
     args = ["--root", str(catalog), "convert", str(export), "--tenant", "kartlar"]
     assert main(args) == 0
+    # A person writes the test of each skill; until then the package is refused.
+    assert main(["--root", str(catalog), "validate", "po-agent"]) == 1
+    (catalog / "evals/skills/story-writing.yaml").write_text(
+        "phrases: [As a]\nfires: [{input: {text: A story}}]\nsilent: [{input: {text: Hi}}]\n"
+    )
     assert main(["--root", str(catalog), "validate", "po-agent"]) == 0
     assert '"id": "case-001"' in (catalog / "evals/po-agent/cases.jsonl").read_text()
     assert main(args) == 1  # never overwrites a package

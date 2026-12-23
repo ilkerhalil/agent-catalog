@@ -7,15 +7,22 @@ name = "agent-catalog"
 version = "0.2.0"
 description = "Agent packages, tool definitions, mock tools, evals and the release pipeline"
 requires-python = ">=3.12"
+# What `catalog_kit.failure` needs: platform-api imports it.
 dependencies = [
+    "httpx>=0.27",
+    "jsonschema>=4.21",
+    "platform-contracts",
+    "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+# Everything else the `catalog` command does.
+pipeline = [
+    "cryptography>=43",
     "docket-evalkit>=0.1.4",
     "docket-runner>=0.1.4",
     "docket-sdk>=0.3.0",
-    "httpx>=0.27",
-    "jsonschema>=4.21",
     "mcp>=1.24,<2",
-    "platform-contracts",
-    "pyyaml>=6",
     "starlette>=0.40",
     "uvicorn>=0.30",
 ]
@@ -25,6 +32,8 @@ catalog = "catalog_kit.cli:main"
 
 [dependency-groups]
 dev = [
+    "agent-catalog[pipeline]",
+    "agent-runtime[box]",
     "docket-server",
     "langchain-core>=0.3",
     "langgraph>=0.6",
@@ -36,11 +45,13 @@ dev = [
 ]
 
 [tool.uv.sources]
-platform-contracts = { path = "../platform-ops/contracts", editable = true }
+agent-catalog = { workspace = true }
+platform-contracts = { path = "../platform-ops/contracts" }
 docket-sdk = { path = "../agent-registry-sdk", editable = true }
 docket-evalkit = { path = "../evalkit", editable = true }
 docket-runner = { path = "../agent-runner", editable = true }
 docket-server = { path = "../agent-registry", editable = true }
+agent-runtime = { path = "../agent-runtime", editable = true }
 
 [tool.hatch.build.targets.wheel]
 packages = ["catalog_kit"]
@@ -48,7 +59,8 @@ packages = ["catalog_kit"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
-addopts = "-q"
+addopts = "-q -m 'not image'"
+markers = ["image: needs Docker and the built box image of agent-runtime"]
 
 [tool.ruff]
 line-length = 100
@@ -58,6 +70,11 @@ extend-exclude = ["agents/*/skills"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
+[tool.ruff.lint.per-file-ignores]
+# Fixtures imported from another test module are redefined as arguments.
+"tests/test_templates.py" = ["F811"]
+"tests/test_failure.py" = ["F811"]
+
 [tool.mypy]
 strict = true
 packages = ["catalog_kit"]
@@ -66,3 +83,7 @@ packages = ["catalog_kit"]
 module = ["docket.*", "docket_evalkit.*", "docket_runner.*"]
 ignore_missing_imports = true
 follow_untyped_imports = true
+
+# agent-runtime pins the contracts as non-editable; rebuild so that local changes are seen.
+[tool.uv]
+reinstall-package = ["platform-contracts"]

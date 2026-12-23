@@ -7,7 +7,7 @@ from pathlib import Path
 
 import yaml
 
-from .digest import digest_entries, package_archive
+from .digest import digest_entries, listed_skills, package_archive
 from .manifest import docket_manifest
 from .package import Package
 from .store import Store
@@ -42,21 +42,30 @@ def _git(cwd: Path, *args: str) -> bytes:
     return done.stdout
 
 
+def _entries_on(repo: Path, ref: str, folder: str) -> list[tuple[str, bytes]]:
+    # ls-tree also verifies the ref, so a typo fails instead of looking like a new agent.
+    listing = _git(repo, "ls-tree", "-r", "-z", "--name-only", ref, "--", folder).decode()
+    return [
+        (name.removeprefix(folder + "/"), _git(repo, "cat-file", "blob", f"{ref}:{name}"))
+        for name in listing.split("\0")
+        if name and "__pycache__" not in name
+    ]
+
+
 def check_base(package: Package, ref: str) -> None:
     """Compare with the same package on a git ref (the PR's base branch)."""
     root = package.path.resolve()
     repo = Path(_git(root, "rev-parse", "--show-toplevel").decode().strip())
     folder = root.relative_to(repo).as_posix()
-    # ls-tree also verifies the ref, so a typo fails instead of looking like a new agent.
-    listing = _git(repo, "ls-tree", "-r", "-z", "--name-only", ref, "--", folder).decode()
-    entries = [
-        (name.removeprefix(folder + "/"), _git(repo, "cat-file", "blob", f"{ref}:{name}"))
-        for name in listing.split("\0")
-        if name and "__pycache__" not in name
-    ]
+    entries = _entries_on(repo, ref, folder)
     if not entries:
         return
     spec = yaml.safe_load(dict(entries).get("agent.yaml", b"{}")) or {}
+    catalog = root.parents[1].relative_to(repo).as_posix()
+    for skill in listed_skills(spec):
+        if not any(name.startswith(f"skills/{skill}/") for name, _ in entries):
+            shared = _entries_on(repo, ref, Path(catalog, "skills", skill).as_posix())
+            entries += [(f"skills/{skill}/{name}", data) for name, data in shared]
     if spec.get("version") == package.spec["version"]:
         _immutable(package, digest_entries(entries), f"on {ref}")
 
