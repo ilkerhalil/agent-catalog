@@ -2,7 +2,7 @@
 name: agent-pr
 on:
   pull_request:
-    paths: ["agents/**", "tools/**", "evals/**", "catalog_kit/**"]
+    paths: ["agents/**", "skills/**", "judges/**", "tools/**", "evals/**", "catalog_kit/**"]
 permissions:
   contents: read
   pull-requests: write
@@ -10,9 +10,9 @@ jobs:
   eval:
     runs-on: ubuntu-latest
     env:
-      PLATFORM_API_URL: ${{ vars.PLATFORM_API_URL }}
-      PLATFORM_API_TOKEN: ${{ secrets.PLATFORM_API_TOKEN }}
-      MOCK_URL: ${{ vars.MOCK_URL }}
+      # A model key with its own small budget. The box never sees it.
+      EVAL_LLM_BASE_URL: ${{ vars.EVAL_LLM_BASE_URL }}
+      EVAL_LLM_KEY: ${{ secrets.EVAL_LLM_KEY }}
       PACKAGE_STORE: ${{ vars.PACKAGE_STORE }}
       PACKAGE_STORE_TOKEN: ${{ secrets.PACKAGE_STORE_READ_TOKEN }}
     steps:

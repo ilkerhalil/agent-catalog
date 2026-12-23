@@ -17,8 +17,20 @@ runs:
       with: {repository: "${{ github.repository_owner }}/agent-runner", path: agent-runner, token: "${{ inputs.token }}"}
     - uses: actions/checkout@v4
       with: {repository: "${{ github.repository_owner }}/evalkit", path: evalkit, token: "${{ inputs.token }}"}
+    - uses: actions/checkout@v4
+      with: {repository: "${{ github.repository_owner }}/agent-runtime", path: agent-runtime, token: "${{ inputs.token }}"}
     - uses: astral-sh/setup-uv@v5
       with: {python-version: "3.12"}
     - run: uv sync --frozen
       shell: bash
       working-directory: agent-catalog
+    - name: Build the box image that evals run in
+      run: |
+        docker build --target box \
+          --build-context contracts=../platform-ops/contracts \
+          --build-context content=../platform-ops/content-store/client \
+          --build-context sdk=../agent-registry-sdk \
+          --build-context runner=../agent-runner \
+          -t agent-runtime-box:eval .
+      shell: bash
+      working-directory: agent-runtime

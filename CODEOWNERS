@@ -3,6 +3,10 @@
 /agents/claim-*/                @claims-team
 /evals/claim-*/                 @claims-team
 /agents/statement-summary/      @platform-team
+# Shared skills and judge prompts change what several agents do.
+/skills/                        @platform-team
+/judges/                        @platform-team
+/evals/skills/                  @platform-team
 # Tool definitions decide what an agent may do: security approves.
 /tools/                         @security-team
 /.github/                       @security-team

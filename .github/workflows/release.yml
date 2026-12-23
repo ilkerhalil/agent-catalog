@@ -4,7 +4,7 @@ name: agent-release
 on:
   push:
     branches: [main]
-    paths: ["agents/**", "tools/**", "evals/**", "catalog_kit/**"]
+    paths: ["agents/**", "skills/**", "judges/**", "tools/**", "evals/**", "catalog_kit/**"]
 permissions:
   contents: read
 concurrency: agent-release
@@ -13,9 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: release
     env:
-      PLATFORM_API_URL: ${{ vars.PLATFORM_API_URL }}
-      PLATFORM_API_TOKEN: ${{ secrets.PLATFORM_API_TOKEN }}
-      MOCK_URL: ${{ vars.MOCK_URL }}
+      EVAL_LLM_BASE_URL: ${{ vars.EVAL_LLM_BASE_URL }}
+      EVAL_LLM_KEY: ${{ secrets.EVAL_LLM_KEY }}
       PACKAGE_STORE: ${{ vars.PACKAGE_STORE }}
       PACKAGE_STORE_TOKEN: ${{ secrets.PACKAGE_STORE_TOKEN }}
       REGISTRY_URL: ${{ vars.REGISTRY_URL }}
