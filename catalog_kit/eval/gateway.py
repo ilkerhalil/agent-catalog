@@ -54,6 +54,7 @@ class Run:
     payload: dict[str, Any]
     run_id: str = field(default_factory=lambda: f"run_{uuid.uuid4().hex}")
     token: str = field(default_factory=lambda: secrets.token_hex(16))
+    trace_id: str = field(default_factory=lambda: uuid.uuid4().hex)
     approvals: list[dict[str, Any]] = field(default_factory=list)
     checkpoints: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
     resume: dict[str, Any] | None = None
@@ -162,8 +163,10 @@ class Gateway:
         llm_base_url: str,
         llm_key: str,
         bind: str = "127.0.0.1",
+        otlp_url: str | None = None,
     ) -> None:
         self.package, self.tools = package, tools
+        self.otlp_url = otlp_url
         self.manifest = docket_manifest(package)
         self.archive = package_archive(package.path)
         self.mock_url = mock_url.rstrip("/")
@@ -250,6 +253,14 @@ class Gateway:
                 status, reply = 401, b"{}"
             elif parts == ["mcp"]:
                 status, content_type, reply = self._mcp(run, handler, body)
+            elif parts == ["v1", "traces"] and self.otlp_url:
+                sent = ("Content-Type", "Content-Encoding")
+                passed = {name: handler.headers[name] for name in sent if name in handler.headers}
+                traces = f"{self.otlp_url.rstrip('/')}/v1/traces"
+                status = self.http.post(
+                    traces, content=body, headers=passed, timeout=10
+                ).status_code
+                reply = b"{}"
             else:
                 status, value = self._route(run, handler.command, parts, url.query, body)
                 reply = value if isinstance(value, bytes) else json.dumps(value).encode()

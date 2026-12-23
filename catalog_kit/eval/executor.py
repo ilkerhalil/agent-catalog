@@ -13,6 +13,7 @@ class Outcome:
     error: str | None = None
     cost_usd: float = 0.0
     package_digest: str | None = None
+    trace_id: str | None = None
     approvals: list[dict[str, Any]] = field(default_factory=list)
 
 

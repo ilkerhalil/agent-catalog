@@ -54,7 +54,14 @@ def _schema(agents: Path) -> str:
     return "claim-triage"
 
 
+def _remote_reference(agents: Path) -> str:
+    schema = 'input_schema: {type: object, properties: {text: {$ref: "https://x.example/s"}}}'
+    edit(agents / "claim-triage/agent.yaml", "engine: langgraph", f"engine: langgraph\n{schema}")
+    return "claim-triage"
+
+
 BROKEN = {
+    _remote_reference: "docket refuses the manifest",
     _wrong_folder: "agent 'claim-triage' must equal the folder name 'claim-other'",
     _missing_skill: "missing file: skills/claim-read/SKILL.md",
     _unknown_tool: "tool 'kb.delete' has no definition in tools/",
@@ -129,6 +136,8 @@ def test_manifest_maps_the_package_fields() -> None:
     }
     assert manifest["sla"]["fallback"] == "insan kuyruğu"
     assert manifest["evals"]["suite"] == "claim-taksit-v1"
+    assert manifest["limits"] == {"max_seconds": 120, "max_steps": 10}
+    assert "input_schema" not in manifest
     assert manifest["human_gate"] and manifest["tenant"] == "kartlar"
 
 

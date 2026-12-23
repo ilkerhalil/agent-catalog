@@ -11,10 +11,10 @@ from typing import Any
 
 import httpx
 from docket.eval_attestation import EvalAttestationError, verify_attestation
-from docket.signers import HmacSigner
+from docket.signers import Signer
 from docket_evalkit import cli as evalkit
 from docket_evalkit.regression import compare
-from docket_evalkit.result import load_cases
+from docket_evalkit.result import evidence_note, load_cases
 
 from .build import publish
 from .eval.box import MAX_ATTEMPTS
@@ -40,6 +40,7 @@ def run_eval(
     result: Path,
     *,
     sign_key_env: str | None = None,
+    sign_ed25519: tuple[str, str] | None = None,
     workers: int = 4,
 ) -> None:
     """Run `docket-evalkit run` for one package. Writes <result> and <result>.cases.jsonl."""
@@ -72,6 +73,8 @@ def run_eval(
     ]
     if sign_key_env:
         argv.append(f"--sign-key-env={sign_key_env}")
+    if sign_ed25519:
+        argv += [f"--sign-ed25519-key={sign_ed25519[0]}", f"--sign-kid={sign_ed25519[1]}"]
     given = os.environ.get("MOCK_URL")
     tools = load_tools(package.path.parents[1] / "tools")
     with contextlib.nullcontext(given) if given else serve(tools) as mock_url:
@@ -107,7 +110,12 @@ def baseline_key(package: Package, name: str) -> str:
     return f"baselines/{package.spec['tenant']}/{package.name}/{name}"
 
 
-def gate(package: Package, result: Path, store: Store | None) -> Gate:
+def _failing(row: dict[str, Any], trace_url: str | None) -> str:
+    note = evidence_note({"trace_id": row.get("trace_id")}, trace_url)
+    return f"- `{row['case_id']}`: {str(row['error'])[:300]}" + (f" ({note})" if note else "")
+
+
+def gate(package: Package, result: Path, store: Store | None, trace_url: str | None = None) -> Gate:
     """May this package be released with this eval result?"""
     current = json.loads(result.read_text(encoding="utf-8"))
     rows = _rows(cases_path(result).read_text(encoding="utf-8"))
@@ -164,7 +172,7 @@ def gate(package: Package, result: Path, store: Store | None) -> Gate:
     failing = [r for r in rows.values() if not r["passed"]]
     if failing:
         lines.append("### Failing cases")
-        lines += [f"- `{r['case_id']}`: {str(r['error'])[:300]}" for r in failing]
+        lines += [_failing(row, trace_url) for row in failing]
     if reasons:
         lines.append("### Release blocked")
         lines += [f"- {reason}" for reason in reasons]
@@ -184,14 +192,14 @@ def release(
     store: Store,
     *,
     registry: httpx.Client,
-    sign_key: str,
+    signer: Signer,
     git_commit: str | None = None,
     deployments: tuple[tuple[str, int], ...] = (("test", 0), ("pilot", 10)),
 ) -> list[str]:
     """Publish the package, register, validate and promote it. Returns what happened."""
     evidence = json.loads(result.read_text(encoding="utf-8"))
     try:
-        verify_attestation(evidence, HmacSigner(sign_key), required=True)
+        verify_attestation(evidence, signer, required=True)
     except EvalAttestationError as exc:
         raise CatalogError([f"{package.name}: {exc}"]) from exc
     verdict = gate(package, result, store)

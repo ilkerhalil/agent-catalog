@@ -5,6 +5,7 @@ data_class: personal
 required_scopes: [agent:call]
 untrusted_output: true
 reversible: true
+timeout_seconds: 250
 response_fields: [agent, answer]
 input_schema:
   type: object

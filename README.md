@@ -63,7 +63,8 @@ the skill runs them with its own test set.
 | `limits.max_seconds` | `model_policy.max_latency_p95_ms` (x 1000, an upper bound) |
 | `fallback` | `sla.fallback` (`sla.availability` is fixed at 99.5) |
 | computed | `package_digest` |
-| `type`, `engine`, `risk_level`, `limits.max_steps`, `input_schema`, `output_schema` | not in the manifest; read from the package |
+| `limits`, `input_schema` | the same names; platform-api checks the input before a run is queued |
+| `type`, `engine`, `risk_level`, `output_schema` | not in the manifest; read from the package |
 
 `package_digest` is `catalog_kit.package.package_digest(path)`, the rule in platform-contracts.
 `__pycache__` is not part of a package. The store holds `packages/<hex>.tar.gz`, one
@@ -96,7 +97,12 @@ made for that run, the mock tools, platform-api and a proxy to the model. A writ
 the run for an approval as on the platform; the case field `approval` (`approve`, default, or
 `deny`) answers it, and `approval_requested` checks that it was asked. Cases run in parallel
 (`--workers`). `EVAL_MODEL_PRICES` (`{"model": [input, output]}`, USD per million tokens)
-makes cost and budget real; without it they are zero.
+makes cost and budget real; without it they are zero. With `EVAL_OTLP_ENDPOINT` (OTLP over
+HTTP) the traces of the cases are kept, and `EVAL_TRACE_URL`
+(`https://…/{trace_id}`) turns a failing case in the PR comment into a link to its trace.
+
+The evidence is signed with HMAC (`--sign-key-env`) or, so that docket needs only a public key,
+with Ed25519: `--sign-ed25519-key <pem> --sign-kid <id>` on `eval` and `release`.
 
 All cases in this repository are synthetic and **not yet approved by a domain expert**.
 

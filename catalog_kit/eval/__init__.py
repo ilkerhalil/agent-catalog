@@ -3,7 +3,7 @@
 A case runs in the agent's real box (box.py). Environment: MOCK_URL (mock tool server),
 EVAL_PACKAGE_PATH, EVAL_LLM_BASE_URL, EVAL_LLM_KEY, EVAL_BOX_IMAGE, EVAL_MODEL_PRICES.
 EVAL_EXECUTOR="module:factory" replaces the executor (tests). EVAL_PACKAGE_DIGEST makes a run
-of any other package fail.
+of any other package fail. EVAL_OTLP_ENDPOINT keeps the traces of the cases.
 """
 
 from __future__ import annotations
@@ -68,4 +68,7 @@ def run(case: Any) -> dict[str, Any]:
             "cost_usd": outcome.cost_usd,
         },
         "error": "failed checks: " + "; ".join(failures) if failures else None,
+        "trace_id": outcome.trace_id,
+        "cost_usd": outcome.cost_usd,
+        "failed_checks": failures,
     }

@@ -125,6 +125,7 @@ class BoxExecutor:
         llm_base_url: str,
         llm_key: str,
         model_prices: str | None = None,
+        otlp_url: str | None = None,
     ) -> None:
         self.package, self.launcher = package, launcher
         self.prices = model_prices or json.dumps({package.spec["model"]: [0, 0]})
@@ -135,6 +136,7 @@ class BoxExecutor:
             llm_base_url=llm_base_url,
             llm_key=llm_key,
             bind=launcher.bind,
+            otlp_url=otlp_url,
         )
         self.address = launcher.start(self.gateway.port)
 
@@ -150,6 +152,7 @@ class BoxExecutor:
             llm_base_url=os.environ["EVAL_LLM_BASE_URL"],
             llm_key=os.environ["EVAL_LLM_KEY"],
             model_prices=os.environ.get("EVAL_MODEL_PRICES"),
+            otlp_url=os.environ.get("EVAL_OTLP_ENDPOINT"),
         )
 
     def _box_env(self, run: Run, budget: float) -> dict[str, str]:
@@ -160,7 +163,7 @@ class BoxExecutor:
             "RUN_ID": run.run_id,
             "RUN_TOKEN": f"{b64(b'{}')}.{b64(json.dumps(claims).encode())}.{run.token}",
             "LLM_KEY": run.token,
-            "TRACEPARENT": f"00-{uuid.uuid4().hex}-{uuid.uuid4().hex[:16]}-01",
+            "TRACEPARENT": f"00-{run.trace_id}-{uuid.uuid4().hex[:16]}-01",
             "PACKAGE_REF": f"packages/{self.package.digest.removeprefix('sha256:')}.tar.gz",
             "PACKAGE_DIGEST": self.package.digest,
             "TENANT": spec["tenant"],
@@ -230,7 +233,8 @@ class BoxExecutor:
         error: str | None = None,
     ) -> Outcome:
         approvals = [{"tool": a["tool"], "summary": a["summary"]} for a in run.approvals]
-        return Outcome(status, output, error, cost, self.package.digest, approvals)
+        trace_id = run.trace_id if self.gateway.otlp_url else None  # else nobody kept the trace
+        return Outcome(status, output, error, cost, self.package.digest, trace_id, approvals)
 
     def close(self) -> None:
         self.gateway.close()

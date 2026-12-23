@@ -112,6 +112,7 @@ requires-dist = [
     { name = "langchain", marker = "extra == 'box'", specifier = ">=1.0" },
     { name = "langchain-openai", marker = "extra == 'box'", specifier = ">=1.0" },
     { name = "langgraph", marker = "extra == 'box'", specifier = ">=1.0" },
+    { name = "microsoft-copilot-sdk", marker = "extra == 'copilot'", specifier = "==2.0.16" },
     { name = "opentelemetry-exporter-otlp-proto-http", marker = "extra == 'box'", specifier = ">=1.29" },
     { name = "opentelemetry-sdk", marker = "extra == 'box'", specifier = ">=1.29" },
     { name = "platform-content-client", marker = "extra == 'box'", directory = "../platform-ops/content-store/client" },
@@ -120,11 +121,11 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6" },
     { name = "uvicorn", marker = "extra == 'controller'", specifier = ">=0.32" },
 ]
-provides-extras = ["box", "controller"]
+provides-extras = ["box", "copilot", "controller"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "agent-runtime", extras = ["box", "controller"], editable = "../agent-runtime" },
+    { name = "agent-runtime", extras = ["box", "controller", "copilot"], editable = "../agent-runtime" },
     { name = "mcp", specifier = ">=1.24,<2" },
     { name = "mypy", specifier = ">=1.13" },
     { name = "pytest", specifier = ">=8.3" },
@@ -619,12 +620,14 @@ version = "0.3.0"
 source = { editable = "../agent-registry-sdk" }
 dependencies = [
     { name = "cryptography" },
+    { name = "jsonschema" },
     { name = "pydantic" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "cryptography", specifier = ">=42" },
+    { name = "jsonschema", specifier = ">=4.21" },
     { name = "pydantic", specifier = ">=2.7" },
 ]
 
@@ -634,6 +637,7 @@ dev = [
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-cov", specifier = ">=5.0" },
     { name = "ruff", specifier = ">=0.7" },
+    { name = "types-jsonschema" },
 ]
 
 [[package]]

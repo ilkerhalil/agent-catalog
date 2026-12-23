@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import httpx
+from docket.signers import Ed25519Signer, HmacSigner, Signer
 
 from .build import build, check_base, check_store, git_changed
 from .changes import changed_agents
@@ -20,6 +21,7 @@ from .eval.dataset import build_dataset
 from .failure import PlatformSource, draft_case, patch
 from .judges import below, exam, load_judge, model_judge
 from .live import finished_runs, live_rules, select
+from .manifest import docket_manifest
 from .package import Package, load_package
 from .store import Store
 from .templates import TEMPLATES, new_agent
@@ -40,6 +42,7 @@ def _validate(args: argparse.Namespace) -> int:
     for name in _names(root, args.agent):
         try:
             package = load_package(root / "agents" / name, tools)
+            docket_manifest(package)
             cases = len(build_dataset(package, root / "evals"))
         except CatalogError as exc:
             failed = True
@@ -78,11 +81,18 @@ def _build(args: argparse.Namespace) -> int:
     return 0
 
 
+def _ed25519(args: argparse.Namespace) -> tuple[str, str] | None:
+    if bool(args.sign_ed25519_key) != bool(args.sign_kid):
+        raise CatalogError(["--sign-ed25519-key and --sign-kid go together"])
+    return (args.sign_ed25519_key, args.sign_kid) if args.sign_kid else None
+
+
 def _eval(args: argparse.Namespace) -> int:
     from .release import run_eval
 
     run_eval(_load(args.root, args.agent), args.root / "evals", args.out,
-             sign_key_env=args.sign_key_env, workers=args.workers)  # fmt: skip
+             sign_key_env=args.sign_key_env, sign_ed25519=_ed25519(args),
+             workers=args.workers)  # fmt: skip
     return 0
 
 
@@ -91,7 +101,8 @@ def _gate(args: argparse.Namespace) -> int:
 
     store = Store(args.store) if args.store else None
     build_dataset(_load(args.root, args.agent), args.root / "evals")  # refuses a stale judge
-    verdict = gate(_load(args.root, args.agent), args.result, store)
+    verdict = gate(_load(args.root, args.agent), args.result, store,
+                   os.environ.get("EVAL_TRACE_URL"))  # fmt: skip
     if args.comment:
         with args.comment.open("a", encoding="utf-8") as out:
             out.write(verdict.comment)
@@ -103,6 +114,11 @@ def _release(args: argparse.Namespace) -> int:
     from .release import release
 
     build_dataset(_load(args.root, args.agent), args.root / "evals")  # refuses a stale judge
+    signer: Signer
+    if key := _ed25519(args):
+        signer = Ed25519Signer(private_key_path=key[0], kid=key[1])
+    else:
+        signer = HmacSigner(os.environ[args.sign_key_env])
     headers = {"Authorization": f"Bearer {os.environ['REGISTRY_API_KEY']}"}
     with httpx.Client(base_url=os.environ["REGISTRY_URL"], headers=headers, timeout=60) as client:
         for line in release(
@@ -110,7 +126,7 @@ def _release(args: argparse.Namespace) -> int:
             args.result,
             Store(args.store),
             registry=client,
-            sign_key=os.environ[args.sign_key_env],
+            signer=signer,
             git_commit=args.git_commit,
         ):
             print(line)
@@ -232,6 +248,8 @@ def parser() -> argparse.ArgumentParser:
     one.add_argument("agent")
     one.add_argument("--out", type=Path, required=True)
     one.add_argument("--sign-key-env")
+    one.add_argument("--sign-ed25519-key", help="private key file (PEM), with --sign-kid")
+    one.add_argument("--sign-kid")
     one.add_argument("--workers", type=int, default=4, help="cases run in parallel")
     judge = sub.add_parser("judge", help="LLM judges").add_subparsers(required=True)
     one = judge.add_parser("exam", help="measure a judge on its labelled examples")
@@ -248,6 +266,8 @@ def parser() -> argparse.ArgumentParser:
     one.add_argument("--result", type=Path, required=True)
     one.add_argument("--store", required=True)
     one.add_argument("--sign-key-env", default="EVAL_SIGNING_KEY")
+    one.add_argument("--sign-ed25519-key", help="private key file (PEM), with --sign-kid")
+    one.add_argument("--sign-kid")
     one.add_argument("--git-commit")
     one = command("changed", _changed, "agents affected since a git ref")
     one.add_argument("--base", required=True)

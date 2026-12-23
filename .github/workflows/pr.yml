@@ -13,6 +13,9 @@ jobs:
       # A model key with its own small budget. The box never sees it.
       EVAL_LLM_BASE_URL: ${{ vars.EVAL_LLM_BASE_URL }}
       EVAL_LLM_KEY: ${{ secrets.EVAL_LLM_KEY }}
+      # Optional: keep the traces of the cases and link them from the comment.
+      EVAL_OTLP_ENDPOINT: ${{ vars.EVAL_OTLP_ENDPOINT }}
+      EVAL_TRACE_URL: ${{ vars.EVAL_TRACE_URL }}
       PACKAGE_STORE: ${{ vars.PACKAGE_STORE }}
       PACKAGE_STORE_TOKEN: ${{ secrets.PACKAGE_STORE_READ_TOKEN }}
     steps:
