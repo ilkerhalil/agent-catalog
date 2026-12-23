@@ -22,6 +22,7 @@ limits:
 allowed_callers:
 - ic-portal
 - platform-api
+- agent:claim-coordinator
 evals:
   suite: claim-triage-v1
   min_success_rate: 0.9

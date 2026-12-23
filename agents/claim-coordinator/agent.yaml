@@ -13,6 +13,9 @@ skills:
 risk_level: 0
 data_scopes:
 - agent:call
+# What the asked agent may read: a call never gives it more than its caller has.
+- cards:read
+- kb:read
 budget_usd_per_run: 0.05
 limits:
   max_seconds: 120
