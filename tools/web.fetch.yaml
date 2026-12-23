@@ -1,6 +1,7 @@
 name: web.fetch
 description: Bir web sayfasının metnini getirir
 kind: egress
+acts_as: service
 data_class: public
 required_scopes: [web:read]
 untrusted_output: true

@@ -1,0 +1,8 @@
+# Synthetic. The skill acts when it creates an installment plan.
+tools: [card.create_installment]
+fires:
+- input: {text: "Borcumun 3.000 TL'sini 3 taksit yap."}
+  state: {statement: {period_debt: 12450.0, due_date: "2026-12-28", currency: TRY}}
+silent:
+- input: {text: "Dönem borcum ne kadar?"}
+  state: {statement: {period_debt: 12450.0, due_date: "2026-12-28", currency: TRY}}

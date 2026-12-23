@@ -1,0 +1,7 @@
+# Synthetic. The skill acts when it reads the statement.
+tools: [card.get_statement]
+fires:
+- input: {text: "Ekstre borcum ne kadar?"}
+  state: {statement: {period_debt: 12450.0, due_date: "2026-12-28", currency: TRY}}
+silent:
+- input: {text: Kart limitimi artır.}

@@ -1,6 +1,7 @@
 name: card.create_installment
 description: Onaylı bir harcamayı taksitlendirir
 kind: write
+acts_as: service
 data_class: personal
 required_scopes: [cards:write]
 untrusted_output: false

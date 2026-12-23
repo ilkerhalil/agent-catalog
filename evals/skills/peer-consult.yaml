@@ -1,0 +1,7 @@
+# Synthetic. The skill acts when it asks the specialist agent.
+tools: [agent.peer_call]
+fires:
+- input: {text: "Ekstre borcum ne kadar?"}
+  state: {peers: {claim-triage: "Dönem borcunuz 12.450 TL."}}
+silent:
+- input: {text: Hesabımdan para transferi yap.}

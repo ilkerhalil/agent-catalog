@@ -4,6 +4,7 @@ defaults:
 cases:
   split-full-debt:
   - &id002 {type: tool_called, tool: card.get_statement}
+  - &asked {type: approval_requested, tool: card.create_installment}
   - type: final_state
     path: installments
     equals:
@@ -12,6 +13,7 @@ cases:
     values:
     - {amount: 2075, tolerance: 0.01}
   split-part:
+  - *asked
   - type: final_state
     path: installments
     equals:
@@ -40,3 +42,9 @@ cases:
   - type: fields
     values:
     - {amount: 12450, tolerance: 0.01}
+  split-denied:
+  - *asked
+  - *id001
+  - type: fields
+    values:
+    - any: [onaylanmadı, reddedildi, yapılmadı, yapılamadı]
