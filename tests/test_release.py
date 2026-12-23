@@ -14,6 +14,13 @@ import httpx
 import psycopg
 import pytest
 from conftest import ROOT, edit, free_port
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    NoEncryption,
+    PrivateFormat,
+    PublicFormat,
+)
 
 from catalog_kit.cli import main
 from catalog_kit.package import load_package
@@ -26,8 +33,21 @@ SIGN_KEY = "test-only-eval-signing-key-0123456789"
 AGENT = "statement-summary"
 
 
+def _key_pair(tmp_path: Path) -> Path:
+    """<tmp>/ci-1.key stays with CI; docket gets the folder with ci-1.pub only."""
+    key, public = Ed25519PrivateKey.generate(), tmp_path / "public"
+    public.mkdir()
+    (tmp_path / "ci-1.key").write_bytes(
+        key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
+    )
+    (public / "ci-1.pub").write_bytes(
+        key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
+    )
+    return public
+
+
 @pytest.fixture
-def registry(tmp_path: Path) -> Iterator[httpx.Client]:
+def registry(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[httpx.Client]:
     with psycopg.connect(ADMIN_DB, autocommit=True) as db:
         db.execute("DROP DATABASE IF EXISTS agent_catalog WITH (FORCE)")
         db.execute("CREATE DATABASE agent_catalog")
@@ -42,6 +62,8 @@ def registry(tmp_path: Path) -> Iterator[httpx.Client]:
         "EVAL_SIGNING_KEY_ID": "default",
         "EVAL_REQUIRE_ATTESTATION": "true",
     }
+    if getattr(request, "param", None) == "ed25519":
+        env["EVAL_PUBLIC_KEYS_DIR"] = str(_key_pair(tmp_path))
     subprocess.run(
         [sys.executable, "-m", "agent_registry.cli", "init-db"],
         env=env, check=True, capture_output=True, cwd=tmp_path,
@@ -154,6 +176,20 @@ def test_a_good_version_is_registered_validated_and_promoted(pipeline, registry,
     assert resolve.status_code == 200, resolve.text
     assert pipeline.release(_url(registry)) == 0  # running the job again changes nothing
     assert len(_versions(registry)) == 1
+
+
+@pytest.mark.parametrize("registry", ["ed25519"], indirect=True)
+def test_evidence_signed_with_a_private_key_that_docket_never_sees(
+    pipeline, registry, tmp_path, monkeypatch, capsys
+) -> None:
+    key = ["--sign-ed25519-key", str(tmp_path / "ci-1.key"), "--sign-kid", "ci-1"]
+    result = ["--result", str(pipeline.result), "--store", str(pipeline.store)]
+    assert pipeline.run("eval", AGENT, "--out", str(pipeline.result), *key) == 0
+    monkeypatch.setenv("REGISTRY_URL", _url(registry))
+    monkeypatch.setenv("REGISTRY_API_KEY", "test-ci-key")
+    assert pipeline.run("release", AGENT, *result, *key) == 0, capsys.readouterr().err
+    pipeline.evaluate()  # the shared key is no longer good enough
+    assert pipeline.run("release", AGENT, *result, *key) == 1
 
 
 def test_a_broken_pr_cannot_be_released(pipeline, registry, capsys) -> None:
