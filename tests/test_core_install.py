@@ -1,4 +1,4 @@
-"""platform-api imports the failure drafter without the pipeline's dependencies."""
+"""platform-api imports the failure drafter and the checks without the pipeline's dependencies."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ def test_failure_drafting_needs_only_the_core_dependencies(tmp_path: Path) -> No
                     "../platform-ops/contracts", ".")  # fmt: skip
     assert installed.returncode == 0, installed.stderr
     imported = run(str(python), "-I", "-c",
+                   "from catalog_kit.eval.checks import check_definition_problems\n"
                    "from catalog_kit.failure import PlatformSource, draft_case, patch\n"
                    "from catalog_kit.package import load_package\n"
                    "from catalog_kit.tools import load_tools\n"

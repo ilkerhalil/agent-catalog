@@ -18,7 +18,6 @@ from typing import Any
 
 import httpx
 
-from .box import BoxExecutor
 from .checks import Run, failed_checks
 from .executor import AgentExecutor
 
@@ -28,6 +27,9 @@ _LOCK = threading.Lock()
 @lru_cache
 def _executor(spec: str, agent: str, package: str, digest: str) -> AgentExecutor:
     if not spec:
+        # Needs the pipeline extra; platform-api uses the checks without it.
+        from .box import BoxExecutor
+
         return BoxExecutor.from_env()
     module, _, factory = spec.partition(":")
     executor: AgentExecutor = getattr(importlib.import_module(module), factory)()
